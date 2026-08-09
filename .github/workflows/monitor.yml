@@ -7,7 +7,7 @@ on:
   workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub
 
 permissions:
-  contents: write # Otorga permiso para actualizar el archivo pacientes_vistos.json
+  contents: write # Permite actualizar pacientes_vistos.json
 
 jobs:
   check-waiting-room:
@@ -42,7 +42,7 @@ jobs:
           git add pacientes_vistos.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update pacientes vistos" && git push)
 
-          - name: Guardar captura si ocurre un error
+      - name: Guardar captura si ocurre un error
         if: failure()
         uses: actions/upload-artifact@v4
         with:
