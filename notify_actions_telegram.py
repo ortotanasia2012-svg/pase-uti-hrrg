@@ -51,52 +51,95 @@ def guardar_vistos(vistos: set):
 
 
 def run(playwright: Playwright) -> None:
-  browser = playwright.chromium.launch(headless=True)
-  context = browser.new_context()
+  browser = playwright.chromium.launch(
+      headless=True,
+      args=["--no-sandbox", "--disable-setuid-sandbox"],
+  )
+  # Definimos un User-Agent de navegador de escritorio común
+  context = browser.new_context(
+      user_agent=(
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+          " (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+      )
+  )
   page = context.new_page()
 
-  print("Iniciando sesión en la Historia Clínica...")
-  page.goto("https://hc.saludcorrientes.gob.ar/Account/Login?ReturnUrl=%2f")
-  page.get_by_role("textbox", name="Usuario").fill("35898140")
-  page.get_by_role("textbox", name="Contraseña").fill("35898140")
-  page.get_by_label("Ubicación").select_option("5")
-  page.get_by_role("button", name="Iniciar sesion").click()
+  try:
+    print("Iniciando sesión en la Historia Clínica...")
+    page.goto(
+        "https://hc.saludcorrientes.gob.ar/Account/Login?ReturnUrl=%2f",
+        wait_until="networkidle",
+        timeout=30000,
+    )
 
-  # Navegar a la sala de espera
-  page.get_by_role("link", name="Sala de espera").click()
-  page.get_by_role("button", name="En Espera").click()
-  page.wait_for_timeout(3000)
+    # Buscar el campo de usuario por id, nombre o tipo de input
+    input_usuario = page.locator(
+        '#Username, #Usuario, input[name="Username"], input[name="Usuario"],'
+        ' input[type="text"]'
+    ).first
+    input_usuario.wait_for(state="visible", timeout=15000)
+    input_usuario.fill("35898140")
 
-  vistos = obtener_vistos()
+    input_pass = page.locator(
+        '#Password, #Contrasena, input[type="password"]'
+    ).first
+    input_pass.fill("35898140")
 
-  # Leer las filas de la tabla
-  filas = page.locator("table tbody tr").all()
-  nuevos_pacientes = []
+    # Seleccionar Ubicación si existe
+    select_ubicacion = page.locator('select[name="UbicacionId"], select').first
+    if select_ubicacion.is_visible():
+      select_ubicacion.select_option("5")
 
-  for fila in filas:
-    texto_fila = fila.inner_text().strip()
+    # Botón ingresar
+    btn_login = page.locator(
+        'button[type="submit"], input[type="submit"], button:has-text("Iniciar")'
+    ).first
+    btn_login.click()
 
-    if "No se encontraron" in texto_fila or not texto_fila:
-      continue
+    page.wait_for_load_state("networkidle")
 
-    if texto_fila not in vistos:
-      nuevos_pacientes.append(texto_fila)
-      vistos.add(texto_fila)
+    # Navegar a la sala de espera
+    page.get_by_role("link", name="Sala de espera").click()
+    page.wait_for_load_state("networkidle")
 
-  # Notificar si hay novedades
-  if nuevos_pacientes:
-    mensaje = f"🚨 *¡Atención! {len(nuevos_pacientes)} nuevo(s) paciente(s) en espera:*\n\n"
-    for p in nuevos_pacientes:
-      lineas = [line.strip() for line in p.split("\n") if line.strip()]
-      mensaje += "👤 " + " | ".join(lineas) + "\n\n"
+    page.get_by_role("button", name="En Espera").click()
+    page.wait_for_timeout(3000)
 
-    enviar_notificacion_telegram(mensaje)
-    guardar_vistos(vistos)
-  else:
-    print("-> Sin novedades en esta revisión.")
+    vistos = obtener_vistos()
+    filas = page.locator("table tbody tr").all()
+    nuevos_pacientes = []
 
-  context.close()
-  browser.close()
+    for fila in filas:
+      texto_fila = fila.inner_text().strip()
+      if "No se encontraron" in texto_fila or not texto_fila:
+        continue
+      if texto_fila not in vistos:
+        nuevos_pacientes.append(texto_fila)
+        vistos.add(texto_fila)
+
+    if nuevos_pacientes:
+      mensaje = (
+          f"🚨 *¡Atención! {len(nuevos_pacientes)} nuevo(s) paciente(s) en"
+          " espera:*\n\n"
+      )
+      for p in nuevos_pacientes:
+        lineas = [line.strip() for line in p.split("\n") if line.strip()]
+        mensaje += "👤 " + " | ".join(lineas) + "\n\n"
+
+      enviar_notificacion_telegram(mensaje)
+      guardar_vistos(vistos)
+    else:
+      print("-> Sin novedades en esta revisión.")
+
+  except Exception as e:
+    print(f"❌ Error durante la ejecución: {e}")
+    page.screenshot(path="error.png")
+    print("📸 Se ha guardado una captura de pantalla 'error.png'")
+    raise e
+
+  finally:
+    context.close()
+    browser.close()
 
 
 if __name__ == "__main__":
