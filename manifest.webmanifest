@@ -1,0 +1,19 @@
+{
+  "name": "AntibioticApp Web",
+  "short_name": "AntibioticApp",
+  "description": "Web App PWA de AntibioticApp 3.0 con tratamientos, antimicrobianos, notas clínicas y AntibiotiCalc.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F1F5F9",
+  "theme_color": "#1E3A5F",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
