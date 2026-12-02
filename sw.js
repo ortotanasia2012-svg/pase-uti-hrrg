@@ -1,9 +1,10 @@
-const CACHE = 'abxapp-web-v1';
+const CACHE = 'abxapp-web-v2';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
   './data/abxapp_data.js',
+  './data/overrides_actualizaciones.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
